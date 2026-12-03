@@ -1,14 +1,17 @@
 export type Priority = 'need' | 'want';
+export type ActivitySource = 'google-calendar';
 
 export interface Activity {
   categoryId: string;
   label?: string;
   priority: Priority;
-  daysOfWeek: number[]; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  daysOfWeek: number[];
   minutesPerDay: number;
-  startTimeLocal?: string | null; // Format: "HH:mm" (e.g., "19:00")
-  endTimeLocal?: string | null; // Format: "HH:mm" (e.g., "21:00")
+  startTimeLocal?: string | null;
+  endTimeLocal?: string | null;
   createdAt: Date;
   updatedAt: Date;
+  scheduledDateLocal?: string | null;
+  source?: ActivitySource | null;
+  sourceEventId?: string | null;
 }
-
