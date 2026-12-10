@@ -5,6 +5,7 @@ import type { DayBreakdown } from '../utils/aggregation';
 interface BarChartDayProps {
   dayBreakdown: DayBreakdown;
   dayName: string;
+  dateLabel?: string;
   showHeader?: boolean;
   hoverable?: boolean;
   onClick?: () => void;
@@ -13,6 +14,7 @@ interface BarChartDayProps {
 export function BarChartDay({
   dayBreakdown,
   dayName,
+  dateLabel,
   showHeader = true,
   hoverable = true,
   onClick,
@@ -102,8 +104,18 @@ export function BarChartDay({
         overageStyles[overageSeverity],
       ].join(' ')}
     >
-      {showHeader && <h3 className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white mb-4">{dayName}</h3>}
-
+      {showHeader && (
+        <div className="text-center mb-4">
+          <h3 className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+            {dayName}
+          </h3>
+          {dateLabel && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {dateLabel}
+            </p>
+          )}
+        </div>
+      )}
       <div className="w-full">
         <ResponsiveContainer width="100%" height={containerSize.height}>
           <BarChart

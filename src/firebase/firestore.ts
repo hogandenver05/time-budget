@@ -20,12 +20,20 @@ export async function getDefaultView(userId: string): Promise<DefaultView> {
   const snapshot = await getDoc(userRef);
   const defaultView = snapshot.data()?.defaultView;
 
-  return defaultView === 'bar' ? 'bar' : 'pie';
+  if (defaultView === 'bar' || defaultView === 'timeline') {
+    return defaultView;
+  }
+
+  return 'pie';
 }
 
-export async function updateDefaultView(userId: string, defaultView: DefaultView): Promise<void> {
+export async function updateDefaultView(
+  userId: string,
+  defaultView: DefaultView
+): Promise<void> {
   const userRef = doc(db, 'users', userId);
-  await updateDoc(userRef, { defaultView });
+
+  await setDoc(userRef, { defaultView }, { merge: true });
 }
 
 // ============================================================================

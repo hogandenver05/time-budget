@@ -98,8 +98,7 @@ export function PieChartDay({
         hoverable ? 'hover:dark:border-gray-500' : '',
         onClick ? 'cursor-pointer' : '',
         overageStyles[overageSeverity],
-      ].join(' ')}
-    >
+      ].join(' ')}>
       {showHeader && (
         <div className="text-center mb-4">
           <h3 className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
