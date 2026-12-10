@@ -1,5 +1,6 @@
 import type { Activity } from '../types/activity';
 import type { Category } from '../types/category';
+import { getCurrentWeekRange, getDateForWeekday } from './week';
 
 export interface WeeklySummary {
   totalNeedHours: number;
@@ -14,73 +15,79 @@ export interface WeeklySummary {
 }
 
 /**
- * Calculate weekly summary statistics from plan entries
- * 
- * @param activities - Array of plan entries for the week
- * @param categories - Map of categoryId to Category for lookups
- * @returns Weekly summary statistics
+ * Calculates weekly totals from recurring and date-specific activities.
  */
 export function calculateWeeklySummary(
   activities: (Activity & { id: string })[],
-  categories: Map<string, Category & { id: string }>
+  categories: Map<string, Category & { id: string }>,
+  weekStartDateLocal: string = getCurrentWeekRange().startDateLocal
 ): WeeklySummary {
-  const TOTAL_WEEKLY_MINUTES = 7 * 24 * 60; // 7 days * 24 hours * 60 minutes = 10,080 minutes
+  const totalWeeklyMinutes = 7 * 24 * 60;
+  const weekDateKeys = new Set(
+    Array.from({ length: 7 }, (_, day) =>
+      getDateForWeekday(weekStartDateLocal, day)
+    )
+  );
 
   let totalNeedMinutes = 0;
   let totalWantMinutes = 0;
   const categoryMinutes = new Map<string, number>();
 
-  // Process each activity
   for (const entry of activities) {
-    const category = categories.get(entry.categoryId);
-    if (!category) {
-      continue; // Skip entries with missing categories
+    if (!categories.has(entry.categoryId)) {
+      continue;
     }
 
-    // Calculate total minutes for this entry across all days
-    const entryTotalMinutes = entry.minutesPerDay * entry.daysOfWeek.length;
+    const occurrenceCount = entry.scheduledDateLocal
+      ? Number(weekDateKeys.has(entry.scheduledDateLocal))
+      : entry.daysOfWeek.length;
+    const entryTotalMinutes = entry.minutesPerDay * occurrenceCount;
 
-    // Add to priority totals
     if (entry.priority === 'need') {
       totalNeedMinutes += entryTotalMinutes;
     } else {
       totalWantMinutes += entryTotalMinutes;
     }
 
-    // Track category totals
-    const currentCategoryMinutes = categoryMinutes.get(entry.categoryId) || 0;
-    categoryMinutes.set(entry.categoryId, currentCategoryMinutes + entryTotalMinutes);
+    const currentMinutes = categoryMinutes.get(entry.categoryId) || 0;
+    categoryMinutes.set(
+      entry.categoryId,
+      currentMinutes + entryTotalMinutes
+    );
   }
 
-  // Find biggest category
-  let biggestCategory: { name: string; color: string; hours: number } | null = null;
+  let biggestCategory: WeeklySummary['biggestCategory'] = null;
   let maxMinutes = 0;
 
   for (const [categoryId, minutes] of categoryMinutes.entries()) {
-    if (minutes > maxMinutes) {
-      const category = categories.get(categoryId);
-      if (category) {
-        maxMinutes = minutes;
-        biggestCategory = {
-          name: category.name,
-          color: category.color,
-          hours: minutes / 60,
-        };
-      }
+    if (minutes <= maxMinutes) {
+      continue;
     }
+
+    const category = categories.get(categoryId);
+    if (!category) {
+      continue;
+    }
+
+    maxMinutes = minutes;
+    biggestCategory = {
+      name: category.name,
+      color: category.color,
+      hours: minutes / 60,
+    };
   }
 
-  // Calculate free time
   const totalPlannedMinutes = totalNeedMinutes + totalWantMinutes;
-  const totalFreeTimeMinutes = Math.max(0, TOTAL_WEEKLY_MINUTES - totalPlannedMinutes);
-  const freeTimePercentage = (totalFreeTimeMinutes / TOTAL_WEEKLY_MINUTES) * 100;
+  const totalFreeTimeMinutes = Math.max(
+    0,
+    totalWeeklyMinutes - totalPlannedMinutes
+  );
 
   return {
     totalNeedHours: totalNeedMinutes / 60,
     totalWantHours: totalWantMinutes / 60,
     totalFreeTimeHours: totalFreeTimeMinutes / 60,
-    freeTimePercentage,
+    freeTimePercentage: (totalFreeTimeMinutes / totalWeeklyMinutes) * 100,
     biggestCategory,
   };
 }
-

@@ -30,7 +30,7 @@ interface AddEntryWizardProps {
 
 export function AddEntryWizard({ categories, onClose, onComplete, initialEntry, initialDaysOfWeek, entryId }: AddEntryWizardProps) {
   const isEditing = !!initialEntry && !!entryId;
-  
+
   // Initialize state from entry if editing, otherwise use defaults
   const getInitialState = (): WizardState => {
     if (initialEntry) {
@@ -48,7 +48,7 @@ export function AddEntryWizard({ categories, onClose, onComplete, initialEntry, 
         endTimeLocal: initialEntry.endTimeLocal || null,
       };
     }
-    
+
     return {
       step: 1,
       categoryId: null,
@@ -187,6 +187,7 @@ export function AddEntryWizard({ categories, onClose, onComplete, initialEntry, 
           <Step3When
             state={state}
             updateState={updateState}
+            dateSpecificDate={initialEntry?.scheduledDateLocal || undefined}
           />
         )}
         {state.step === 4 && (

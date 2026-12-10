@@ -3,12 +3,13 @@ import type { WizardState } from './AddEntryWizard';
 interface Step3WhenProps {
   state: WizardState;
   updateState: (updates: Partial<WizardState>) => void;
+  dateSpecificDate?: string;
 }
 
 const DAY_ABBREVIATIONS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export function Step3When({ state, updateState }: Step3WhenProps) {
+export function Step3When({ state, updateState, dateSpecificDate }: Step3WhenProps) {
   const toggleDay = (day: number) => {
     const newDays = state.daysOfWeek.includes(day)
       ? state.daysOfWeek.filter((d) => d !== day)
@@ -27,6 +28,31 @@ export function Step3When({ state, updateState }: Step3WhenProps) {
   const clearDays = () => {
     updateState({ daysOfWeek: [] });
   };
+
+  if (dateSpecificDate) {
+    const scheduledDate = new Date(`${dateSpecificDate}T12:00:00`);
+
+    return (
+      <div className="pb-6">
+        <h2 className="text-2xl font-semibold text-gray-900 dark:text-white mb-2">
+          When?
+        </h2>
+        <p className="text-gray-600 dark:text-gray-400 mb-6">
+          This imported calendar activity is scheduled for one date and will not repeat.
+        </p>
+        <div className="p-4 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800">
+          <p className="m-0 text-sm font-medium text-gray-900 dark:text-white">
+            {scheduledDate.toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+            })}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-6">

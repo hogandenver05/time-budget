@@ -10,6 +10,7 @@ import { WeeklySummary as WeeklySummaryComponent } from '../components/WeeklySum
 import { AddEntryWizard, type WizardState } from '../components/AddEntryWizard/AddEntryWizard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Skeleton } from '../components/Skeleton';
+import { getCurrentWeekRange, getDateForWeekday } from '../utils/week';
 import type { Category } from '../types/category';
 import type { Activity } from '../types/activity';
 import type { DayBreakdown } from '../utils/aggregation';
@@ -27,6 +28,7 @@ function WeeklyView() {
   const [error, setError] = useState<string | null>(null);
   const [showWizard, setShowWizard] = useState(false);
   const [editingEntry, setEditingEntry] = useState<(Activity & { id: string }) | null>(null);
+  const weekRange = getCurrentWeekRange();
 
   useEffect(() => {
     if (user) {
@@ -34,11 +36,13 @@ function WeeklyView() {
     }
   }, [user]);
 
-  const loadData = async () => {
+  const loadData = async (showLoading = true) => {
     if (!user) return;
 
     try {
-      setLoading(true);
+      if (showLoading) {
+        setLoading(true);
+      }
       setError(null);
 
       // Fetch categories and plan entries in parallel
@@ -56,16 +60,27 @@ function WeeklyView() {
       setCategoriesList(categories);
 
       // Aggregate plan entries into daily breakdowns
-      const breakdowns = aggregateActivities(entries, categoriesMap);
+      const weekStartDateLocal = getCurrentWeekRange().startDateLocal;
+      const breakdowns = aggregateActivities(
+        entries,
+        categoriesMap,
+        weekStartDateLocal
+      );
       setDayBreakdowns(breakdowns);
 
       // Calculate weekly summary
-      const summary = calculateWeeklySummary(entries, categoriesMap);
+      const summary = calculateWeeklySummary(
+        entries,
+        categoriesMap,
+        weekStartDateLocal
+      );
       setWeeklySummary(summary);
     } catch (err: any) {
       setError(err.message || 'Failed to load data');
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   };
 
@@ -183,8 +198,23 @@ function WeeklyView() {
     );
   }
 
+  const weekEndDate = new Date(weekRange.endExclusive);
+  weekEndDate.setDate(weekEndDate.getDate() - 1);
+  const weekLabel = `${formatWeekDate(weekRange.start)} to ${formatWeekDate(weekEndDate)}`;
+
   return (
     <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Your Week
+          </h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            {weekLabel}
+          </p>
+        </div>
+      </div>
+
       {/* Daily Breakdown - Summary first, then 7 days = 8 cards */}
       <div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
@@ -202,6 +232,9 @@ function WeeklyView() {
               key={breakdown.dayOfWeek}
               dayBreakdown={breakdown}
               dayName={DAY_NAMES[index]}
+              dateLabel={formatWeekDate(
+                new Date(`${getDateForWeekday(weekRange.startDateLocal, index)}T12:00:00`)
+              )}
             />
           ))}
         </div>
@@ -226,3 +259,12 @@ function WeeklyView() {
 
 export default WeeklyView;
 
+
+
+function formatWeekDate(date: Date): string {
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
