@@ -11,6 +11,22 @@ import {
 import { db } from './config';
 import type { Category } from '../types/category';
 import type { Activity } from '../types/activity';
+import type { User } from '../types/user';
+
+export type DefaultView = User['defaultView'];
+
+export async function getDefaultView(userId: string): Promise<DefaultView> {
+  const userRef = doc(db, 'users', userId);
+  const snapshot = await getDoc(userRef);
+  const defaultView = snapshot.data()?.defaultView;
+
+  return defaultView === 'bar' ? 'bar' : 'pie';
+}
+
+export async function updateDefaultView(userId: string, defaultView: DefaultView): Promise<void> {
+  const userRef = doc(db, 'users', userId);
+  await updateDoc(userRef, { defaultView });
+}
 
 // ============================================================================
 // Categories

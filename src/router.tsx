@@ -6,17 +6,13 @@ import ProfilePage from './pages/ProfilePage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthRedirect } from './components/AuthRedirect';
 import { Layout } from './components/Layout';
+import { Landing } from './pages/Landing';
+import { useAuth } from './hooks/useAuth';
 
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: (
-      <ProtectedRoute>
-        <Layout>
-          <WeeklyView />
-        </Layout>
-      </ProtectedRoute>
-    ),
+    element: <HomeRoute />,
   },
   {
     path: '/activities',
@@ -52,5 +48,33 @@ export const router = createBrowserRouter([
     path: '/auth',
     element: <AuthRedirect />,
   },
+  {
+    path: '/landing',
+    element: <Landing />,
+  },
 ]);
+
+function HomeRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Landing />;
+  }
+
+  return (
+    <ProtectedRoute>
+      <Layout>
+        <WeeklyView />
+      </Layout>
+    </ProtectedRoute>
+  );
+}
 

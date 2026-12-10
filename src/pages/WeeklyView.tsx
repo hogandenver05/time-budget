@@ -3,9 +3,11 @@ import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { getCategories, createCategory, createActivity, updateActivity } from '../firebase/firestore';
 import { getActivities } from '../firebase/firestore';
+import { getDefaultView } from '../firebase/firestore';
 import { aggregateActivities } from '../utils/aggregation';
 import { calculateWeeklySummary } from '../utils/summary';
 import { PieChartDay } from '../components/PieChartDay';
+import { BarChartDay } from '../components/BarChartDay';
 import { WeeklySummary as WeeklySummaryComponent } from '../components/WeeklySummary';
 import { AddEntryWizard, type WizardState } from '../components/AddEntryWizard/AddEntryWizard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -21,6 +23,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 function WeeklyView() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [defaultView, setDefaultView] = useState<'pie' | 'bar'>('pie');
   const [categoriesList, setCategoriesList] = useState<(Category & { id: string })[]>([]);
   const [dayBreakdowns, setDayBreakdowns] = useState<DayBreakdown[]>([]);
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
@@ -49,6 +52,7 @@ function WeeklyView() {
       const [categories, entries] = await Promise.all([
         getCategories(user.uid),
         getActivities(user.uid),
+        getDefaultView(user.uid),
       ]);
 
       // Convert categories array to Map for efficient lookups
@@ -67,6 +71,7 @@ function WeeklyView() {
         weekStartDateLocal
       );
       setDayBreakdowns(breakdowns);
+      setDefaultView(defaultView); 
 
       // Calculate weekly summary
       const summary = calculateWeeklySummary(
@@ -216,6 +221,15 @@ function WeeklyView() {
       </div>
 
       {/* Daily Breakdown - Summary first, then 7 days = 8 cards */}
+
+      <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4"> Day View: </h3>
+      <button onClick={() => setDefaultView('pie')} className={`px-4 py-2 rounded-lg ${defaultView === 'pie' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
+        Pie View
+      </button>
+
+      <button onClick={() => setDefaultView('bar')} className={`px-4 py-2 rounded-lg ${defaultView === 'bar' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
+        Bar View
+      </button>
       <div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
           {/* Summary as first card */}
@@ -226,7 +240,8 @@ function WeeklyView() {
             />
           )}
           {/* 7 days */}
-          {dayBreakdowns.map((breakdown, index) => (
+          {dayBreakdowns.map((breakdown, index) => 
+          defaultView === 'pie' ? (
             <PieChartDay
               onClick={() => navigate(`/day/${index}`)}
               key={breakdown.dayOfWeek}
@@ -235,6 +250,13 @@ function WeeklyView() {
               dateLabel={formatWeekDate(
                 new Date(`${getDateForWeekday(weekRange.startDateLocal, index)}T12:00:00`)
               )}
+            />
+          ) : (
+            <BarChartDay
+              onClick={() => navigate(`/day/${index}`)}
+              key={breakdown.dayOfWeek}
+              dayBreakdown={breakdown}
+              dayName={DAY_NAMES[index]}
             />
           ))}
         </div>

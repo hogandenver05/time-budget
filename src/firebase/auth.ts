@@ -136,6 +136,7 @@ async function createUserDocument(
       timeZone,
       createdAt: serverTimestamp() as any,
       updatedAt: serverTimestamp() as any,
+      defaultView: 'pie',
     };
     
     await setDoc(userRef, userData);

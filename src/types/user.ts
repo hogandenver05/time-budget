@@ -4,5 +4,6 @@ export interface User {
   timeZone: string;
   createdAt: Date;
   updatedAt: Date;
+  defaultView: 'pie' | 'bar';
 }
 

@@ -12,6 +12,8 @@ import { useAuth } from '../hooks/useAuth';
 import { logOut, deleteAccount } from '../firebase/auth';
 import { getCategories } from '../firebase/firestore';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { getDefaultView, updateDefaultView } from '../firebase/firestore';
+import type { DefaultView } from '../firebase/firestore';
 import type { Category } from '../types/category';
 
 type CalendarConnectionStatus =
@@ -45,6 +47,30 @@ function ProfilePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [defaultView, setDefaultView] = useState<DefaultView>('pie');
+
+  useEffect(() => {
+    if (!user) return;
+
+    getDefaultView(user.uid)
+      .then(setDefaultView)
+      .catch((err) => setError(err.message || 'Failed to load view preference'));
+  }, [user]);
+
+  const handleDefaultViewChange = async (view: DefaultView) => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
+      setError(null);
+      await updateDefaultView(user.uid, view);
+      setDefaultView(view);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update view preference');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const [categories, setCategories] = useState<
     (Category & { id: string })[]
@@ -233,9 +259,9 @@ function ProfilePage() {
       setLoading(true);
       setError(null);
       await logOut();
-      navigate('/auth');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to log out.');
+      navigate('/landing');
+    } catch (err: any) {
+      setError(err.message || 'Failed to log out');
       setLoading(false);
     }
   };
@@ -247,9 +273,9 @@ function ProfilePage() {
       setLoading(true);
       setError(null);
       await deleteAccount(user.uid);
-      navigate('/auth');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete account.');
+      navigate('/landing');
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete account');
       setLoading(false);
     }
   };
