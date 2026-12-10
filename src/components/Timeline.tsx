@@ -2,11 +2,16 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recha
 import type { Activity } from '../types/activity';
 import type { Category } from '../types/category';
 import { formatTo12Hour } from './FormatTo12Hour';
+import type { DayBreakdown } from '../utils/aggregation';
 
 interface TimelineProps {
   dayName: string;
+  dateLabel?: string;
+  showHeader?: boolean;
   entries: (Activity & { id: string })[];
   categories: Map<string, Category & { id: string }>;
+  dayBreakdown: DayBreakdown;
+  onClick?: () => void;
 }
 
 interface TimelineItem {
@@ -73,7 +78,15 @@ function TimelineTooltip({ active, payload, segments }: TimelineTooltipProps) {
   );
 }
 
-export function Timeline({ dayName, entries, categories }: TimelineProps) {
+export function Timeline({
+  dayName,
+  dateLabel,
+  showHeader = true,
+  entries,
+  categories,
+  dayBreakdown,
+  onClick
+}: TimelineProps) {
   const items = entries
     .flatMap((entry): TimelineItem[] => {
       if (!entry.startTimeLocal || !entry.endTimeLocal) return [];
@@ -147,14 +160,60 @@ export function Timeline({ dayName, entries, categories }: TimelineProps) {
     (entry) => !entry.startTimeLocal || !entry.endTimeLocal,
   ).length;
 
+  const categoryTotals = dayBreakdown.categoryTotals;
+
+  const totalMinutes = categoryTotals.reduce(
+    (sum, category) => sum + category.minutes,
+    0
+  );
+
+  const overageSeverity =
+    totalMinutes <= 1440
+      ? 'none'
+      : totalMinutes <= 1440 * 1.25
+        ? 'warning'
+        : 'danger';
+
+  const overageStyles: Record<typeof overageSeverity, string> = {
+    none: '',
+    warning: 'ring-2 ring-orange-400 shadow-[0_0_12px_rgba(251,146,60,0.5)]',
+    danger: 'ring-2 ring-red-500 shadow-[0_0_14px_rgba(239,68,68,0.6)]',
+  };
+
   return (
-    <div className={[
-        'p-4 sm:p-6 border border-gray-200 dark:border-gray-700 rounded-xl',
-        'bg-white dark:bg-gray-800 shadow-sm transition-all duration-200'
+    <div
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onClick();
+            }
+          }
+          : undefined
+      }
+      className={[
+        'h-full min-h-[360px] p-4 sm:p-6 border border-gray-200 dark:border-gray-700 rounded-xl',
+        'bg-white dark:bg-gray-800 shadow-sm transition-all duration-200',
+        'flex flex-col',
+        onClick ? 'cursor-pointer' : '',
+        overageStyles[overageSeverity],
       ].join(' ')}>
-      <h2 className="text-center text-lg font-semibold text-gray-900 dark:text-white">
-        {dayName} Timeline
-      </h2>
+      {showHeader && (
+        <div className="text-center mb-4">
+          <h3 className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+            {dayName}
+          </h3>
+          {dateLabel && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {dateLabel}
+            </p>
+          )}
+        </div>
+      )}
       {items.length > 0 ? (
         <div className="h-28 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -199,10 +258,31 @@ export function Timeline({ dayName, entries, categories }: TimelineProps) {
         </p>
       )}
       {unscheduledCount > 0 && items.length > 0 && (
-        <p className="text-center text-sm text-gray-600 dark:text-gray-400">
-          {unscheduledCount} {unscheduledCount === 1 ? 'activity is' : 'activities are'} omitted because no specific times are set.
+        <p className="text-center text-sm text-gray-600 dark:text-gray-400 mb-4">
+          {unscheduledCount} {unscheduledCount === 1 ? 'activity with no specific times is' : 'activities with no specific times are'} omitted.
         </p>
       )}
+      {categoryTotals.map((category) => (
+        <div
+          key={category.categoryId}
+          className="flex items-center justify-between text-xs space-y-1"
+        >
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div
+              className="w-3 h-3 rounded-full flex-shrink-0"
+              style={{ backgroundColor: category.categoryColor }}
+            />
+
+            <span className="text-gray-700 dark:text-gray-300 truncate">
+              {category.categoryName}
+            </span>
+          </div>
+
+          <span className="text-gray-600 dark:text-gray-400 ml-2 flex-shrink-0">
+            {formatMinutes(category.minutes)}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getCategories, createCategory, createActivity, updateActivity } from '../firebase/firestore';
 import { getActivities } from '../firebase/firestore';
 import { getDefaultView } from '../firebase/firestore';
 import { aggregateActivities } from '../utils/aggregation';
@@ -12,23 +11,36 @@ import { WeeklySummary as WeeklySummaryComponent } from '../components/WeeklySum
 import { AddEntryWizard, type WizardState } from '../components/AddEntryWizard/AddEntryWizard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Skeleton } from '../components/Skeleton';
+import { ViewSelector } from '../components/ViewSelector';
+import { Timeline } from '../components/Timeline';
+import {
+  getCategories,
+  createCategory,
+  createActivity,
+  updateActivity,
+  updateDefaultView,
+} from '../firebase/firestore';
 import {
   getCurrentWeekRange,
   getDateForWeekday,
   getWeekRangeFromDateKey,
   toLocalDateKey,
+  activityOccursOnDate,
 } from '../utils/week';
 import type { Category } from '../types/category';
 import type { Activity } from '../types/activity';
 import type { DayBreakdown } from '../utils/aggregation';
 import type { WeeklySummary } from '../utils/summary';
+import type { DefaultView } from '../firebase/firestore';
+import { formatWeekDate } from '../utils/formatWeekDate';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function WeeklyView() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [defaultView, setDefaultView] = useState<'pie' | 'bar'>('pie');
+  const [defaultView, setDefaultView] = useState<DefaultView>('pie');
+  const [activities, setActivities] = useState<(Activity & { id: string })[]>([]);
   const [categoriesList, setCategoriesList] = useState<(Category & { id: string })[]>([]);
   const [dayBreakdowns, setDayBreakdowns] = useState<DayBreakdown[]>([]);
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
@@ -50,7 +62,7 @@ function WeeklyView() {
 
       setError(null);
 
-      const [categories, entries] = await Promise.all([
+      const [categories, entries, savedDefaultView] = await Promise.all([
         getCategories(user.uid),
         getActivities(user.uid),
         getDefaultView(user.uid),
@@ -63,6 +75,8 @@ function WeeklyView() {
       });
 
       setCategoriesList(categories);
+      setActivities(entries);
+      setDefaultView(savedDefaultView);
 
       const breakdowns = aggregateActivities(
         entries,
@@ -71,7 +85,6 @@ function WeeklyView() {
       );
 
       setDayBreakdowns(breakdowns);
-      setDefaultView(defaultView); 
 
       const summary = calculateWeeklySummary(
         entries,
@@ -114,12 +127,6 @@ function WeeklyView() {
       void loadData();
     }
   }, [user, loadData]);
-
-  useEffect(() => {
-    if (user) {
-      loadData();
-    }
-  }, [user]);
 
   const handleWizardComplete = async (wizardState: WizardState) => {
     if (!user) return;
@@ -181,6 +188,26 @@ function WeeklyView() {
     setShowWizard(true);
   };
 
+  const weekEndDate = new Date(weekRange.endExclusive);
+  weekEndDate.setDate(weekEndDate.getDate() - 1);
+  const weekLabel = `${formatWeekDate(weekRange.start)} to ${formatWeekDate(weekEndDate)}`;
+
+  const handleViewChange = async (view: DefaultView) => {
+    if (!user) return;
+
+    try {
+      await updateDefaultView(user.uid, view);
+      setDefaultView(view);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || 'Failed to save view preference');
+    }
+  };
+
+  const categoriesMap = new Map(
+    categoriesList.map((category) => [category.id, category])
+  );
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
@@ -234,10 +261,6 @@ function WeeklyView() {
     );
   }
 
-  const weekEndDate = new Date(weekRange.endExclusive);
-  weekEndDate.setDate(weekEndDate.getDate() - 1);
-  const weekLabel = `${formatWeekDate(weekRange.start)} to ${formatWeekDate(weekEndDate)}`;
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -252,6 +275,11 @@ function WeeklyView() {
         </div>
 
         <div className="flex items-center gap-2">
+          <ViewSelector
+            value={defaultView}
+            onChange={handleViewChange}
+          />
+
           <button
             type="button"
             onClick={() => changeWeek(-1)}
@@ -282,46 +310,73 @@ function WeeklyView() {
       </div>
 
       {/* Daily Breakdown - Summary first, then 7 days = 8 cards */}
-
-      <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4"> Day View: </h3>
-      <button onClick={() => setDefaultView('pie')} className={`px-4 py-2 rounded-lg ${defaultView === 'pie' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
-        Pie View
-      </button>
-
-      <button onClick={() => setDefaultView('bar')} className={`px-4 py-2 rounded-lg ${defaultView === 'bar' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
-        Bar View
-      </button>
       <div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
           {/* Summary as first card */}
           {weeklySummary && (
-            <WeeklySummaryComponent 
-              summary={weeklySummary} 
+            <WeeklySummaryComponent
+              summary={weeklySummary}
               onAddEntry={handleAddEntry}
             />
           )}
           {/* 7 days */}
-          {dayBreakdowns.map((breakdown, index) => 
-          defaultView === 'pie' ? (
-            <PieChartDay
-              onClick={() =>
-                navigate(`/day/${index}?week=${weekRange.startDateLocal}`)
-              }
-              key={breakdown.dayOfWeek}
-              dayBreakdown={breakdown}
-              dayName={DAY_NAMES[index]}
-              dateLabel={formatWeekDate(
-                new Date(`${getDateForWeekday(weekRange.startDateLocal, index)}T12:00:00`)
-              )}
-            />
-          ) : (
-            <BarChartDay
-              onClick={() => navigate(`/day/${index}`)}
-              key={breakdown.dayOfWeek}
-              dayBreakdown={breakdown}
-              dayName={DAY_NAMES[index]}
-            />
-          ))}
+          {dayBreakdowns.map((breakdown, index) => {
+            const selectedDate = getDateForWeekday(
+              weekRange.startDateLocal,
+              index
+            );
+
+            const dayEntries = activities.filter((activity) =>
+              activityOccursOnDate(activity, selectedDate)
+            );
+
+            const openDay = () =>
+              navigate(`/day/${index}?week=${weekRange.startDateLocal}`);
+
+            if (defaultView === 'timeline') {
+              return (
+                <div>
+                  <Timeline
+                    key={breakdown.dayOfWeek}
+                    dayName={DAY_NAMES[index]}
+                    entries={dayEntries}
+                    categories={categoriesMap}
+                    onClick={openDay}
+                    dayBreakdown={breakdown}
+                    dateLabel={formatWeekDate(
+                      new Date(`${selectedDate}T12:00:00`)
+                    )}
+                  />
+                </div>
+              );
+            }
+
+            if (defaultView === 'bar') {
+              return (
+                <BarChartDay
+                  key={breakdown.dayOfWeek}
+                  onClick={openDay}
+                  dayBreakdown={breakdown}
+                  dayName={DAY_NAMES[index]}
+                  dateLabel={formatWeekDate(
+                    new Date(`${selectedDate}T12:00:00`)
+                  )}
+                />
+              );
+            }
+
+            return (
+              <PieChartDay
+                key={breakdown.dayOfWeek}
+                onClick={openDay}
+                dayBreakdown={breakdown}
+                dayName={DAY_NAMES[index]}
+                dateLabel={formatWeekDate(
+                  new Date(`${selectedDate}T12:00:00`)
+                )}
+              />
+            );
+          })}
         </div>
       </div>
 
@@ -344,12 +399,3 @@ function WeeklyView() {
 
 export default WeeklyView;
 
-
-
-function formatWeekDate(date: Date): string {
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}

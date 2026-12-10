@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import {
-  collection,
   doc,
   getFirestore,
   onSnapshot,
@@ -12,7 +11,7 @@ import { useAuth } from '../hooks/useAuth';
 import { logOut, deleteAccount } from '../firebase/auth';
 import { getCategories } from '../firebase/firestore';
 import { LoadingSpinner } from '../components/LoadingSpinner';
-import { getDefaultView, updateDefaultView } from '../firebase/firestore';
+import { getDefaultView } from '../firebase/firestore';
 import type { DefaultView } from '../firebase/firestore';
 import type { Category } from '../types/category';
 
@@ -47,7 +46,7 @@ function ProfilePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [defaultView, setDefaultView] = useState<DefaultView>('pie');
+  const [_, setDefaultView] = useState<DefaultView>('pie');
 
   useEffect(() => {
     if (!user) return;
@@ -57,20 +56,6 @@ function ProfilePage() {
       .catch((err) => setError(err.message || 'Failed to load view preference'));
   }, [user]);
 
-  const handleDefaultViewChange = async (view: DefaultView) => {
-    if (!user) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-      await updateDefaultView(user.uid, view);
-      setDefaultView(view);
-    } catch (err: any) {
-      setError(err.message || 'Failed to update view preference');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const [categories, setCategories] = useState<
     (Category & { id: string })[]
