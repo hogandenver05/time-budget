@@ -8,7 +8,8 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from './config';
+import { httpsCallable } from 'firebase/functions';
+import { auth, db, functions } from './config';
 import type { User } from '../types/user';
 import { seedDefaultCategories } from './seedCategories';
 import { deleteUserData } from './firestore';
@@ -103,6 +104,10 @@ export async function deleteAccount(userId: string) {
   if (!user) {
     throw new Error('No user is currently signed in');
   }
+
+  // Revoke the Google Calendar connection before deleting the Firebase user.
+  const disconnectCalendar = httpsCallable(functions, 'disconnectGoogleCalendar');
+  await disconnectCalendar();
 
   // Delete all user data from Firestore
   await deleteUserData(userId);

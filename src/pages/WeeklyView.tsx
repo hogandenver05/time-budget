@@ -10,7 +10,6 @@ import { WeeklySummary as WeeklySummaryComponent } from '../components/WeeklySum
 import { AddEntryWizard, type WizardState } from '../components/AddEntryWizard/AddEntryWizard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Skeleton } from '../components/Skeleton';
-import { GoogleCalendarImport } from '../components/GoogleCalendarImport';
 import { getCurrentWeekRange, getDateForWeekday } from '../utils/week';
 import type { Category } from '../types/category';
 import type { Activity } from '../types/activity';
@@ -214,13 +213,6 @@ function WeeklyView() {
             {weekLabel}
           </p>
         </div>
-        {user && (
-          <GoogleCalendarImport
-            userId={user.uid}
-            categories={categoriesList}
-            onImported={() => loadData(false)}
-          />
-        )}
       </div>
 
       {/* Daily Breakdown - Summary first, then 7 days = 8 cards */}
