@@ -89,3 +89,35 @@ export function activityOccursOnDate(
 
   return activity.daysOfWeek.includes(getDayOfWeekForDate(dateLocal));
 }
+
+/**
+ * Returns the Sunday-to-Sunday range containing a valid local date key.
+ * Falls back to the current week when the date key is missing or invalid.
+ */
+export function getWeekRangeFromDateKey(
+  dateLocal: string | null
+): WeekRange {
+  if (!dateLocal) {
+    return getCurrentWeekRange();
+  }
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateLocal);
+
+  if (!match) {
+    return getCurrentWeekRange();
+  }
+
+  const [, year, month, day] = match;
+  const date = new Date(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    12
+  );
+
+  if (toLocalDateKey(date) !== dateLocal) {
+    return getCurrentWeekRange();
+  }
+
+  return getCurrentWeekRange(date);
+}

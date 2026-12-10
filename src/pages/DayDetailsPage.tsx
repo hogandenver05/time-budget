@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   getActivities,
@@ -24,6 +24,7 @@ import {
   activityOccursOnDate,
   getCurrentWeekRange,
   getDateForWeekday,
+  getWeekRangeFromDateKey,
 } from '../utils/week';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -35,6 +36,8 @@ function DayDetailsPage() {
 
   const day = Number(dayIndex);
 
+  const [searchParams] = useSearchParams();
+  const weekRange = getWeekRangeFromDateKey(searchParams.get('week'));
   const [activities, setActivities] = useState<(Activity & { id: string })[]>([]);
   const [categories, setCategories] = useState<(Category & { id: string })[]>([]);
   const [defaultView, setDefaultView] = useState<'pie' | 'bar'>('pie');
@@ -43,13 +46,7 @@ function DayDetailsPage() {
   const [showWizard, setShowWizard] = useState(false);
   const [editingEntry, setEditingEntry] = useState<(Activity & { id: string }) | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      loadData();
-    }
-  }, [user, day]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -65,9 +62,8 @@ function DayDetailsPage() {
       setCategories(allCategories);
       setDefaultView(userDefaultView);
 
-      const weekStartDateLocal = getCurrentWeekRange().startDateLocal;
       const selectedDateLocal = getDateForWeekday(
-        weekStartDateLocal,
+        weekRange.startDateLocal,
         day
       );
 
@@ -81,7 +77,13 @@ function DayDetailsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, day, weekRange.startDateLocal]);
+
+  useEffect(() => {
+    if (user) {
+      void loadData();
+    }
+  }, [user, loadData]);
 
   const categoriesMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -188,7 +190,7 @@ function DayDetailsPage() {
               </h3>
               <p className="text-sm text-red-700 dark:text-red-300 mb-4">{error}</p>
               <button
-                onClick={loadData}
+                onClick={() => loadData()}
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
               >
                 Try Again
@@ -206,7 +208,9 @@ function DayDetailsPage() {
       <div className="flex items-center justify-between">
         <div>
           <button
-            onClick={() => navigate('/')}
+            onClick={() =>
+              navigate(`/?week=${weekRange.startDateLocal}`)
+            }
             className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-4 flex items-center gap-2 transition-colors"
           >
             <svg
