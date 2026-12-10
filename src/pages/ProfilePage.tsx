@@ -42,7 +42,7 @@ function ProfilePage() {
       setLoading(true);
       setError(null);
       await logOut();
-      navigate('/auth');
+      navigate('/landing');
     } catch (err: any) {
       setError(err.message || 'Failed to log out');
       setLoading(false);
@@ -56,7 +56,7 @@ function ProfilePage() {
       setLoading(true);
       setError(null);
       await deleteAccount(user.uid);
-      navigate('/auth');
+      navigate('/landing');
     } catch (err: any) {
       setError(err.message || 'Failed to delete account');
       setLoading(false);
@@ -133,35 +133,6 @@ function ProfilePage() {
         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
           Account Actions
         </h2>
-
-        {/* View Preferences */}
-        <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">
-          <h3 className="text-sm font-medium text-gray-900 dark:text-white">Default View Preferences</h3>
-
-          <button
-            onClick={() => handleDefaultViewChange('pie')}
-            disabled={loading}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              defaultView === 'pie'
-                ? 'text-white bg-blue-600'
-                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
-          >
-            Pie Chart
-          </button>
-
-          <button
-            onClick={() => handleDefaultViewChange('bar')}
-            disabled={loading}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              defaultView === 'bar'
-                ? 'text-white bg-blue-600'
-                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
-            }`}
-          >
-            Bar Chart
-          </button>
-        </div>
 
         {/* Logout */}
         <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">

@@ -235,6 +235,24 @@ function DayDetailsPage() {
           </svg>
           Add Activity
         </button>
+  
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white"> Day View:</h2>
+        
+        <button onClick={() => setDefaultView('pie')} className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              defaultView === 'pie'
+                ? 'text-white bg-blue-600'
+                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+            }`}>
+          Pie View
+        </button>
+
+        <button onClick={() => setDefaultView('bar')} className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              defaultView === 'bar'
+                ? 'text-white bg-blue-600'
+                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+            }`}>
+          Bar View
+        </button>
       </div>
 
       {/* Two column layout */}

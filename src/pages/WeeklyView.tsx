@@ -191,8 +191,14 @@ function WeeklyView() {
   return (
     <div className="space-y-8">
       {/* Daily Breakdown - Summary first, then 7 days = 8 cards */}
-      <button>
-        Import Google Calendar
+
+      <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4"> Day View: </h3>
+      <button onClick={() => setDefaultView('pie')} className={`px-4 py-2 rounded-lg ${defaultView === 'pie' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
+        Pie View
+      </button>
+
+      <button onClick={() => setDefaultView('bar')} className={`px-4 py-2 rounded-lg ${defaultView === 'bar' ? 'bg-primary-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'}`}>
+        Bar View
       </button>
       <div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-6">
