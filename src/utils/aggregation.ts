@@ -1,9 +1,7 @@
 import type { Activity } from '../types/activity';
 import type { Category } from '../types/category';
+import { activityOccursOnDate, getCurrentWeekRange, getDateForWeekday } from './week';
 
-/**
- * Represents aggregated time for a category on a specific day
- */
 export interface DayCategoryTotal {
   categoryId: string;
   categoryName: string;
@@ -11,79 +9,46 @@ export interface DayCategoryTotal {
   minutes: number;
 }
 
-/**
- * Represents the complete breakdown of a day (24 hours = 1440 minutes)
- */
 export interface DayBreakdown {
-  dayOfWeek: number; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  dayOfWeek: number;
   categoryTotals: DayCategoryTotal[];
-  freeTimeMinutes: number; // Remaining time after all planned activities
+  freeTimeMinutes: number;
 }
 
 /**
- * Aggregate plan entries into daily totals by category
- * 
- * @param activities - Array of plan entries
- * @param categories - Map of categoryId to Category for lookups
- * @returns Array of day breakdowns (one for each day of the week)
+ * Aggregates recurring activities and date-specific activities into a Sunday-starting week.
  */
 export function aggregateActivities(
   activities: (Activity & { id: string })[],
-  categories: Map<string, Category & { id: string }>
+  categories: Map<string, Category & { id: string }>,
+  weekStartDateLocal: string = getCurrentWeekRange().startDateLocal
 ): DayBreakdown[] {
-  // Initialize breakdowns for all 7 days
   const dayBreakdowns: DayBreakdown[] = [];
+
   for (let day = 0; day < 7; day++) {
-    dayBreakdowns.push({
-      dayOfWeek: day,
-      categoryTotals: [],
-      freeTimeMinutes: 1440, // Start with full 24 hours
-    });
-  }
+    const dateLocal = getDateForWeekday(weekStartDateLocal, day);
+    const categoryMinutes = new Map<string, number>();
 
-  // Track minutes per category per day
-  const dayCategoryMinutes: Map<number, Map<string, number>> = new Map();
-  for (let day = 0; day < 7; day++) {
-    dayCategoryMinutes.set(day, new Map());
-  }
-
-  // Process each activity
-  for (const entry of activities) {
-    const category = categories.get(entry.categoryId);
-    if (!category) {
-      // Skip entries with missing categories
-      continue;
-    }
-
-    // For each day this entry applies to
-    for (const dayOfWeek of entry.daysOfWeek) {
-      if (dayOfWeek < 0 || dayOfWeek > 6) {
-        continue; // Skip invalid days
-      }
-
-      const dayMap = dayCategoryMinutes.get(dayOfWeek);
-      if (!dayMap) {
+    for (const entry of activities) {
+      if (!activityOccursOnDate(entry, dateLocal)) {
         continue;
       }
 
-      // Add minutes for this category on this day
-      const currentMinutes = dayMap.get(entry.categoryId) || 0;
-      dayMap.set(entry.categoryId, currentMinutes + entry.minutesPerDay);
-    }
-  }
+      if (!categories.has(entry.categoryId)) {
+        continue;
+      }
 
-  // Build category totals for each day
-  for (let day = 0; day < 7; day++) {
-    const dayMap = dayCategoryMinutes.get(day);
-    if (!dayMap) {
-      continue;
+      const currentMinutes = categoryMinutes.get(entry.categoryId) || 0;
+      categoryMinutes.set(
+        entry.categoryId,
+        currentMinutes + entry.minutesPerDay
+      );
     }
 
     const categoryTotals: DayCategoryTotal[] = [];
     let totalPlannedMinutes = 0;
 
-    // Convert map entries to category totals
-    for (const [categoryId, minutes] of dayMap.entries()) {
+    for (const [categoryId, minutes] of categoryMinutes.entries()) {
       const category = categories.get(categoryId);
       if (!category) {
         continue;
@@ -99,26 +64,25 @@ export function aggregateActivities(
       totalPlannedMinutes += minutes;
     }
 
-    // Sort by minutes descending
-    categoryTotals.sort((a, b) => b.minutes - a.minutes);
+    categoryTotals.sort((first, second) => second.minutes - first.minutes);
 
-    // Calculate free time (1440 minutes = 24 hours)
     const freeTimeMinutes = Math.max(0, 1440 - totalPlannedMinutes);
 
-    // Add free time as a category if there's any
     if (freeTimeMinutes > 0) {
       categoryTotals.push({
         categoryId: 'free-time',
         categoryName: 'Free time',
-        categoryColor: '#e5e7eb', // Light gray
+        categoryColor: '#e5e7eb',
         minutes: freeTimeMinutes,
       });
     }
 
-    dayBreakdowns[day].categoryTotals = categoryTotals;
-    dayBreakdowns[day].freeTimeMinutes = freeTimeMinutes;
+    dayBreakdowns.push({
+      dayOfWeek: day,
+      categoryTotals,
+      freeTimeMinutes,
+    });
   }
 
   return dayBreakdowns;
 }
-

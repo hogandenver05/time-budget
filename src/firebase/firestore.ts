@@ -38,7 +38,7 @@ export async function updateDefaultView(userId: string, defaultView: DefaultView
 export async function getCategories(userId: string): Promise<(Category & { id: string })[]> {
   const categoriesRef = collection(db, 'users', userId, 'categories');
   const snapshot = await getDocs(categoriesRef);
-  
+
   return snapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
@@ -51,11 +51,11 @@ export async function getCategories(userId: string): Promise<(Category & { id: s
 export async function getCategory(userId: string, categoryId: string): Promise<Category | null> {
   const categoryRef = doc(db, 'users', userId, 'categories', categoryId);
   const snapshot = await getDoc(categoryRef);
-  
+
   if (!snapshot.exists()) {
     return null;
   }
-  
+
   return {
     id: snapshot.id,
     ...snapshot.data(),
@@ -71,14 +71,14 @@ export async function createCategory(
 ): Promise<string> {
   const categoriesRef = collection(db, 'users', userId, 'categories');
   const newCategoryRef = doc(categoriesRef);
-  
+
   const categoryData: Category = {
     name: category.name,
     color: category.color,
     builtIn: category.builtIn ?? false,
     archived: category.archived ?? false,
   };
-  
+
   await setDoc(newCategoryRef, categoryData);
   return newCategoryRef.id;
 }
@@ -113,7 +113,7 @@ export async function deleteCategory(userId: string, categoryId: string): Promis
 export async function getActivities(userId: string): Promise<(Activity & { id: string })[]> {
   const activitiesRef = collection(db, 'users', userId, 'planEntries');
   const snapshot = await getDocs(activitiesRef);
-  
+
   return snapshot.docs.map((doc) => {
     const data = doc.data();
     return {
@@ -134,11 +134,11 @@ export async function getActivity(
 ): Promise<(Activity & { id: string }) | null> {
   const entryRef = doc(db, 'users', userId, 'planEntries', entryId);
   const snapshot = await getDoc(entryRef);
-  
+
   if (!snapshot.exists()) {
     return null;
   }
-  
+
   const data = snapshot.data();
   return {
     id: snapshot.id,
@@ -157,7 +157,7 @@ export async function createActivity(
 ): Promise<string> {
   const activitiesRef = collection(db, 'users', userId, 'planEntries');
   const newEntryRef = doc(activitiesRef);
-  
+
   const entryData = {
     categoryId: entry.categoryId,
     label: entry.label || null,
@@ -166,10 +166,15 @@ export async function createActivity(
     minutesPerDay: entry.minutesPerDay,
     startTimeLocal: entry.startTimeLocal || null,
     endTimeLocal: entry.endTimeLocal || null,
+    ...(entry.scheduledDateLocal
+      ? { scheduledDateLocal: entry.scheduledDateLocal }
+      : {}),
+    ...(entry.source ? { source: entry.source } : {}),
+    ...(entry.sourceEventId ? { sourceEventId: entry.sourceEventId } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-  
+
   await setDoc(newEntryRef, entryData);
   return newEntryRef.id;
 }
@@ -187,7 +192,7 @@ export async function updateActivity(
     ...updates,
     updatedAt: serverTimestamp(),
   };
-  
+
   // Convert null to null explicitly for optional fields
   if ('label' in updates) {
     updateData.label = updates.label || null;
@@ -198,7 +203,16 @@ export async function updateActivity(
   if ('endTimeLocal' in updates) {
     updateData.endTimeLocal = updates.endTimeLocal || null;
   }
-  
+  if ('scheduledDateLocal' in updates) {
+    updateData.scheduledDateLocal = updates.scheduledDateLocal || null;
+  }
+  if ('source' in updates) {
+    updateData.source = updates.source || null;
+  }
+  if ('sourceEventId' in updates) {
+    updateData.sourceEventId = updates.sourceEventId || null;
+  }
+
   await updateDoc(entryRef, updateData);
 }
 

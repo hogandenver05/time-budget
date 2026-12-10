@@ -90,11 +90,18 @@ export function ActivitiesList({ entries, categories, onEdit, onDelete }: Activi
                     </span>
                   </div>
                   <div className="text-sm text-gray-600 dark:text-gray-400">
-                    {formatDays(entry.daysOfWeek)} • {formatTime(entry.minutesPerDay)} per day
+                    {entry.scheduledDateLocal
+                      ? `${formatScheduledDate(entry.scheduledDateLocal)} • ${formatTime(entry.minutesPerDay)}`
+                      : `${formatDays(entry.daysOfWeek)} • ${formatTime(entry.minutesPerDay)} per day`}
                     {entry.startTimeLocal && entry.endTimeLocal && (
                       <span> • {formatTo12Hour(entry.startTimeLocal)} - {formatTo12Hour(entry.endTimeLocal)}</span>
                     )}
                   </div>
+                  {entry.source === 'google-calendar' && (
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                      Google Calendar
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2 sm:flex-shrink-0">
@@ -149,3 +156,14 @@ export function ActivitiesList({ entries, categories, onEdit, onDelete }: Activi
   );
 }
 
+
+
+function formatScheduledDate(dateLocal: string): string {
+  const date = new Date(`${dateLocal}T12:00:00`);
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}

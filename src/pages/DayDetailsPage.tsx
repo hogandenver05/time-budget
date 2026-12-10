@@ -20,6 +20,11 @@ import type { Activity } from '../types/activity';
 import type { Category } from '../types/category';
 import { Skeleton } from '../components/Skeleton';
 import { Timeline } from '../components/Timeline';
+import {
+  activityOccursOnDate,
+  getCurrentWeekRange,
+  getDateForWeekday,
+} from '../utils/week';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -60,9 +65,15 @@ function DayDetailsPage() {
       setCategories(allCategories);
       setDefaultView(userDefaultView);
 
+      const weekStartDateLocal = getCurrentWeekRange().startDateLocal;
+      const selectedDateLocal = getDateForWeekday(
+        weekStartDateLocal,
+        day
+      );
+
       setActivities(
         allActivities.filter((activity) =>
-          activity.daysOfWeek.includes(day)
+          activityOccursOnDate(activity, selectedDateLocal)
         )
       );
     } catch (err: any) {
@@ -78,7 +89,11 @@ function DayDetailsPage() {
   );
 
   const dayBreakdown = useMemo(() => {
-    const all = aggregateActivities(activities, categoriesMap);
+    const all = aggregateActivities(
+      activities,
+      categoriesMap,
+      getCurrentWeekRange().startDateLocal
+    );
     return all.find((d) => d.dayOfWeek === day);
   }, [activities, categoriesMap, day]);
   const DayChart = defaultView === 'bar' ? BarChartDay : PieChartDay;
